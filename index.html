@@ -1,0 +1,1427 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#14532d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Horta do Centro — Registro de Vendas</title>
+  <style>
+    /* Variaveis visuais compartilhadas: cores, fundo, bordas e tamanho das formas. */
+    :root {
+      --bg: #f4f6f4;
+      --surface: #ffffff;
+      --primary: #15803d;
+      --primary-dark: #14532d;
+      --primary-soft: #dcfce7;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 132px;
+    }
+
+    /* Cabecalho fixo com identidade da horta, total do dia e navegacao entre abas. */
+    header {
+      background: var(--primary-dark);
+      color: #ffffff;
+      padding: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand span {
+      font-size: 0.8rem;
+      color: #bbf7d0;
+    }
+
+    .today-pill {
+      background: rgba(255, 255, 255, 0.14);
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .tab-btn {
+      border: none;
+      border-radius: 10px;
+      padding: 9px 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.12);
+      color: #e5e7eb;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: #ffffff;
+      color: var(--primary-dark);
+    }
+
+    main {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+
+    .view {
+      display: none;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    /* Cartoes de configuracao rapida, como higienizacao e forma de pagamento. */
+    .option-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .option-card label {
+      font-weight: 600;
+      font-size: 0.92rem;
+      display: block;
+    }
+
+    .option-card small {
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+
+    .switch {
+      position: relative;
+      width: 48px;
+      height: 28px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: #d1d5db;
+      border-radius: 999px;
+      transition: 0.2s;
+      cursor: pointer;
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      left: 3px;
+      top: 3px;
+      background: #ffffff;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+
+    .switch input:checked + .slider {
+      background: var(--primary);
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(20px);
+    }
+
+    /* Lista de produtos: nome, preco unitario e botoes de quantidade. */
+    .product-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .product-card.selected {
+      border-color: var(--primary);
+      background: #f7fee7;
+    }
+
+    .product-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+
+    .product-name {
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .product-price {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--primary-dark);
+    }
+
+    .controls-row {
+      display: grid;
+      grid-template-columns: 48px 1fr repeat(3, 52px);
+      gap: 8px;
+      align-items: center;
+    }
+
+    .qty-btn {
+      height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #f9fafb;
+      color: var(--text);
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .qty-btn:active {
+      transform: scale(0.96);
+    }
+
+    .qty-btn.plus {
+      background: var(--primary-soft);
+      border-color: #86efac;
+      color: var(--primary-dark);
+    }
+
+    .qty-display {
+      text-align: center;
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    /* Barra fixa inferior com resumo da venda, desconto, zerar e registrar. */
+    .checkout-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+      box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
+      z-index: 30;
+    }
+
+    .checkout-inner {
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    .summary-line {
+      font-size: 0.82rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 8px;
+    }
+
+    .checkout-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .total-box small {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .total-box strong {
+      font-size: 1.35rem;
+      color: var(--primary-dark);
+    }
+
+    .btn-clear {
+      height: 46px;
+      padding: 0 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #f3f4f6;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .btn-register {
+      flex: 1;
+      height: 46px;
+      border-radius: 12px;
+      border: none;
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 0.98rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-register:disabled {
+      background: #9ca3af;
+      cursor: not-allowed;
+    }
+
+    /* Ferramentas do historico e barras de filtro por periodo. */
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn-secondary {
+      flex: 1;
+      min-width: 120px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    /* Registros individuais exibidos no historico de vendas. */
+    .sale-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+
+    .sale-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .sale-date {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .sale-total {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--primary-dark);
+    }
+
+    .sale-items {
+      font-size: 0.92rem;
+      line-height: 1.4;
+      margin-bottom: 8px;
+    }
+
+    .sale-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .badge {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+    }
+
+    .btn-del {
+      border: none;
+      background: var(--danger-soft);
+      color: var(--danger);
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Editor de preco dos produtos e da taxa higienizada. */
+    .price-row {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .price-row input {
+      width: 96px;
+      height: 40px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0 10px;
+      font-size: 1rem;
+      font-weight: 700;
+      text-align: right;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      padding: 36px 16px;
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1px dashed var(--border);
+    }
+
+    /* Avisos temporarios exibidos apos salvar, exportar ou excluir dados. */
+    .toast {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      background: #111827;
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: 0.2s;
+      z-index: 50;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Opcoes da venda: higienizacao, pagamento e desconto rapido. */
+    .sale-options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .sale-options .option-card {
+      margin: 0;
+      display: block;
+    }
+
+    .sale-options select,
+    .sale-options input,
+    .filter-row select,
+    .filter-row input,
+    .expense-form input,
+    .expense-form select,
+    .stock-row input,
+    .text-input {
+      width: 100%;
+      height: 42px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0 10px;
+      background: #ffffff;
+      color: var(--text);
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+
+    .sale-options select {
+      margin-top: 8px;
+    }
+
+    .undo-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .undo-row .btn-secondary {
+      min-width: 0;
+    }
+
+    /* Filtros de periodo usados no historico e no resumo. */
+    .filter-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    /* Metricas financeiras e blocos de resumo, estoque e gastos. */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .metric-card,
+    .summary-card,
+    .expense-card,
+    .stock-row {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+    }
+
+    .metric-card {
+      text-align: center;
+    }
+
+    .metric-card small {
+      display: block;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .metric-card strong {
+      color: var(--primary-dark);
+      font-size: 1.1rem;
+    }
+
+    .summary-card,
+    .expense-card,
+    .stock-row {
+      margin-bottom: 10px;
+    }
+
+    .summary-card div {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 5px 0;
+    }
+
+    .expense-form {
+      display: grid;
+      grid-template-columns: 1fr 1fr 96px auto;
+      gap: 8px;
+      margin-bottom: 12px;
+      align-items: center;
+    }
+
+    .stock-row {
+      display: grid;
+      grid-template-columns: 1fr 96px;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .stock-row small {
+      display: block;
+      color: var(--muted);
+    }
+
+    .expense-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    @media (max-width: 520px) {
+      .tabs {
+        gap: 4px;
+      }
+
+      .tab-btn {
+        font-size: 0.74rem;
+        padding: 9px 3px;
+      }
+
+      .sale-options,
+      .filter-row {
+        grid-template-columns: 1fr;
+      }
+
+      .expense-form {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Cabecalho fixo: marca da horta, total vendido hoje e botoes das quatro abas. -->
+  <header>
+    <div class="header-top">
+      <div class="brand">
+        <h1>Horta do Centro</h1>
+        <span>Dois Córregos • Registro rápido</span>
+      </div>
+      <div class="today-pill" id="todayTotalPill">Hoje: R$ 0,00</div>
+    </div>
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="nova">Nova Venda</button>
+      <button class="tab-btn" data-tab="historico">Histórico (<span id="salesCount">0</span>)</button>
+      <button class="tab-btn" data-tab="precos">Preços</button>
+      <button class="tab-btn" data-tab="resumo">Resumo</button>
+    </nav>
+  </header>
+
+  <div class="toast" id="toast"></div>
+
+  <main>
+    <!-- Aba Nova Venda: montagem do carrinho, higienizacao, pagamento e desconto. -->
+    <section class="view active" id="view-nova">
+      <div class="sale-options">
+        <div class="option-card">
+          <div>
+            <label for="toggleSanitized">Produto higienizado</label>
+            <small id="sanitizedRateLabel">Adicional de +R$ 2,50 por unidade</small>
+          </div>
+          <label class="switch" style="margin-top: 8px">
+            <input type="checkbox" id="toggleSanitized" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="option-card">
+          <label for="paymentMethod">Forma de pagamento</label>
+          <select id="paymentMethod">
+            <option value="Pix">Pix</option>
+            <option value="Dinheiro">Dinheiro</option>
+            <option value="Cartão">Cartão</option>
+          </select>
+        </div>
+      </div>
+      <div class="option-card">
+        <div>
+          <label for="discountInput">Desconto rápido</label>
+          <small>Opcional; aplicado ao total da venda</small>
+        </div>
+        <input type="number" step="0.01" min="0" id="discountInput" class="text-input" style="width: 96px" placeholder="R$ 0" />
+      </div>
+      <div class="undo-row">
+        <button class="btn-secondary" id="btnUndoLast">Desfazer última venda</button>
+      </div>
+      <div id="productsContainer"></div>
+    </section>
+
+    <!-- Aba Historico: filtros, backup, exportacoes e lista das vendas. -->
+    <section class="view" id="view-historico">
+      <div class="toolbar">
+        <button class="btn-secondary" id="btnCopyWhatsApp">Copiar resumo WhatsApp</button>
+        <button class="btn-secondary" id="btnExportCsv">Baixar CSV</button>
+        <button class="btn-secondary" id="btnExportJson">Exportar backup JSON</button>
+        <button class="btn-secondary" id="btnImportJson">Restaurar backup JSON</button>
+        <input type="file" id="importJsonFile" accept=".json,application/json" hidden />
+      </div>
+      <div class="filter-row">
+        <select id="historyPeriod">
+          <option value="today">Hoje</option>
+          <option value="week">Esta semana</option>
+          <option value="month">Este mês</option>
+          <option value="all">Tudo</option>
+        </select>
+        <input type="date" id="historyStart" title="Data inicial" />
+        <input type="date" id="historyEnd" title="Data final" />
+      </div>
+      <div id="historyContainer"></div>
+    </section>
+
+    <!-- Aba Precos: alteracao de valores, estoque inicial e integracao por webhook. -->
+    <section class="view" id="view-precos">
+      <div class="price-row">
+        <div>
+          <strong>Adicional Higienizado (R$/un.)</strong><br />
+          <small style="color: var(--muted)">Somado por item quando ativado</small>
+        </div>
+        <input type="number" step="0.50" min="0" id="inputSanitizedFee" />
+      </div>
+      <div class="option-card" style="display:block">
+        <label for="inputWebhookUrl">Webhook n8n / planilha</label>
+        <input type="url" id="inputWebhookUrl" class="text-input" placeholder="https://..." style="margin-top:8px" />
+        <small style="color:var(--muted)">Ao registrar, envia o JSON da venda automaticamente.</small>
+      </div>
+      <div class="summary-card">
+        <strong>Saldo diário de colheita</strong>
+        <div id="stockContainer" style="display:block"></div>
+      </div>
+      <div id="pricesContainer"></div>
+      <button class="btn-register" style="width: 100%; margin-top: 8px;" id="btnSavePrices">
+        Salvar Preços
+      </button>
+    </section>
+
+    <!-- Aba Resumo: filtros financeiros, saida por produto, gastos e saldo em estoque. -->
+    <section class="view" id="view-resumo">
+      <div class="filter-row">
+        <select id="summaryPeriod">
+          <option value="today">Hoje</option>
+          <option value="week">Esta semana</option>
+          <option value="month">Este mês</option>
+          <option value="all">Tudo</option>
+        </select>
+        <input type="date" id="summaryStart" title="Data inicial" />
+        <input type="date" id="summaryEnd" title="Data final" />
+      </div>
+      <div class="summary-grid" id="summaryMetrics"></div>
+      <div class="summary-card">
+        <strong>Saída por produto</strong>
+        <div id="productSummary" style="display:block"></div>
+      </div>
+      <div class="summary-card">
+        <strong>Pagamentos</strong>
+        <div id="paymentSummary" style="display:block"></div>
+      </div>
+      <div class="summary-card">
+        <strong>Gastos manuais</strong>
+        <div class="expense-form">
+          <input type="date" id="expenseDate" />
+          <input type="text" id="expenseDescription" placeholder="Descrição" />
+          <input type="number" step="0.01" min="0" id="expenseAmount" placeholder="R$" />
+          <button class="btn-secondary" id="btnAddExpense" style="height:42px; min-width:84px">Adicionar</button>
+        </div>
+        <div id="expensesContainer"></div>
+      </div>
+      <div class="summary-card">
+        <strong>Estoque restante</strong>
+        <div id="stockRemaining" style="display:block"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Barra fixa: mostra o total atual e permite zerar ou registrar a venda. -->
+  <div class="checkout-bar" id="checkoutBar">
+    <div class="checkout-inner">
+      <div class="summary-line" id="summaryText">Nenhum item selecionado</div>
+      <div class="checkout-actions">
+        <div class="total-box">
+          <small>Total</small>
+          <strong id="totalText">R$ 0,00</strong>
+        </div>
+        <button class="btn-clear" id="btnClear">Zerar</button>
+        <button class="btn-register" id="btnRegister" disabled>Registrar Venda</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Chaves usadas no armazenamento local do navegador.
+    const STORAGE_KEYS = {
+      SALES: "horta_do_centro_vendas_v1",
+      PRICES: "horta_do_centro_precos_v1",
+      SANITIZED_FEE: "horta_do_centro_taxa_hig_v1",
+      STOCK: "horta_do_centro_estoque_v1",
+      EXPENSES: "horta_do_centro_gastos_v1",
+      WEBHOOK: "horta_do_centro_webhook_v1"
+    };
+
+    // Produtos exibidos quando nenhum preco personalizado foi salvo.
+    const DEFAULT_PRODUCTS = [
+      { id: "alface_americana", name: "Alface Americana", price: 6.00 },
+      { id: "alface_crespa", name: "Alface Crespa", price: 6.00 },
+      { id: "agriao", name: "Agrião", price: 5.00 },
+      { id: "rucula", name: "Rúcula", price: 5.00 },
+      { id: "cheiro_verde", name: "Cheiro-Verde", price: 4.00 },
+      { id: "cebolinha", name: "Cebolinha", price: 4.00 },
+      { id: "coentro", name: "Coentro", price: 4.00 }
+    ];
+
+    // Estado em memoria: dados persistidos, carrinho atual e integracao externa.
+    let products = loadProducts();
+    let sanitizedFee = loadSanitizedFee();
+    let sales = loadSales();
+    let stock = loadStock();
+    let expenses = loadExpenses();
+    let webhookUrl = localStorage.getItem(STORAGE_KEYS.WEBHOOK) || "";
+    let cart = {};
+    products.forEach(p => { cart[p.id] = 0; });
+
+    // Carrega os precos personalizados ou restaura a lista inicial.
+    function loadProducts() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.PRICES));
+        if (Array.isArray(saved) && saved.length) return saved;
+      } catch (_) {}
+      return DEFAULT_PRODUCTS.map(p => ({ ...p }));
+    }
+
+    // Recupera o valor adicional cobrado por unidade higienizada.
+    function loadSanitizedFee() {
+      const val = parseFloat(localStorage.getItem(STORAGE_KEYS.SANITIZED_FEE));
+      return Number.isFinite(val) && val >= 0 ? val : 2.50;
+    }
+
+    // Recupera o historico completo de vendas salvo no navegador.
+    function loadSales() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.SALES));
+        return Array.isArray(saved) ? saved : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    // Recupera o saldo disponivel de cada produto.
+    function loadStock() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.STOCK));
+        return saved && typeof saved === "object" ? saved : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    // Recupera os gastos manualmente registrados.
+    function loadExpenses() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.EXPENSES));
+        return Array.isArray(saved) ? saved : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    // Persiste a lista atual de vendas no armazenamento local.
+    function saveSales() {
+      localStorage.setItem(STORAGE_KEYS.SALES, JSON.stringify(sales));
+    }
+
+    // Formata um numero como moeda brasileira.
+    function formatBRL(value) {
+      return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
+
+    // Formata data e hora no padrao brasileiro.
+    function formatDateTime(isoString) {
+      const d = new Date(isoString);
+      return d.toLocaleString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    }
+
+    // Produz uma chave YYYY-MM-DD usando o dia local, evitando erros de fuso horario.
+    function getLocalDateKey(date = new Date()) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    }
+
+    // Impede que textos recuperados sejam interpretados como HTML na pagina.
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+      }[char]));
+    }
+
+    // Filtra vendas por hoje, semana, mes, tudo ou intervalo personalizado.
+    function getFilteredSales(period = "today", start = "", end = "") {
+      const now = new Date();
+      const today = getLocalDateKey(now);
+      return sales.filter(sale => {
+        const date = new Date(sale.timestamp);
+        const key = getLocalDateKey(date);
+        if (start && key < start) return false;
+        if (end && key > end) return false;
+        if (start || end) return true;
+        if (period === "all") return true;
+        if (period === "today") return key === today;
+        if (period === "month") return key.slice(0, 7) === today.slice(0, 7);
+        if (period === "week") {
+          const startOfWeek = new Date(now);
+          startOfWeek.setHours(0, 0, 0, 0);
+          startOfWeek.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+          return date >= startOfWeek;
+        }
+        return true;
+      });
+    }
+
+    // Exibe uma mensagem curta e temporaria na parte superior.
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 2200);
+    }
+
+    // Desenha os produtos e atualiza os precos conforme higienizacao.
+    function renderProducts() {
+      const container = document.getElementById("productsContainer");
+      const isSanitized = document.getElementById("toggleSanitized").checked;
+      document.getElementById("sanitizedRateLabel").textContent =
+        `Adicional de +${formatBRL(sanitizedFee)} por unidade`;
+
+      container.innerHTML = products.map(p => {
+        const qty = cart[p.id] || 0;
+        const unitPrice = p.price + (isSanitized ? sanitizedFee : 0);
+        return `
+          <div class="product-card ${qty > 0 ? "selected" : ""}">
+            <div class="product-header">
+              <span class="product-name">${escapeHtml(p.name)}</span>
+              <span class="product-price">${formatBRL(unitPrice)} / un.</span>
+            </div>
+            <div class="controls-row">
+              <button class="qty-btn" onclick="changeQty('${escapeHtml(p.id)}', -1)">-1</button>
+              <div class="qty-display">${qty}</div>
+              <button class="qty-btn plus" onclick="changeQty('${escapeHtml(p.id)}', 1)">+1</button>
+              <button class="qty-btn plus" onclick="changeQty('${escapeHtml(p.id)}', 2)">+2</button>
+              <button class="qty-btn plus" onclick="changeQty('${escapeHtml(p.id)}', 5)">+5</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      updateCheckout();
+    }
+
+    // Soma ou reduz a quantidade de um produto no carrinho.
+    function changeQty(id, delta) {
+      cart[id] = Math.max(0, (cart[id] || 0) + delta);
+      renderProducts();
+    }
+
+    // Recalcula o total, resumo e estado do botao de registro.
+    function updateCheckout() {
+      const isSanitized = document.getElementById("toggleSanitized").checked;
+      let total = 0;
+      const parts = [];
+
+      products.forEach(p => {
+        const qty = cart[p.id] || 0;
+        if (qty > 0) {
+          const unit = p.price + (isSanitized ? sanitizedFee : 0);
+          total += qty * unit;
+          parts.push(`${qty} ${p.name.toLowerCase()}`);
+        }
+      });
+
+      const discount = Math.max(0, parseFloat(document.getElementById("discountInput").value) || 0);
+      total = Math.max(0, total - discount);
+
+      const summaryEl = document.getElementById("summaryText");
+      const totalEl = document.getElementById("totalText");
+      const registerBtn = document.getElementById("btnRegister");
+
+      if (parts.length === 0) {
+        summaryEl.textContent = "Nenhum item selecionado";
+        totalEl.textContent = "R$ 0,00";
+        registerBtn.disabled = true;
+      } else {
+        const tag = isSanitized ? " (higienizado)" : "";
+        summaryEl.textContent = parts.join(", ") + tag;
+        totalEl.textContent = formatBRL(total);
+        registerBtn.disabled = false;
+      }
+    }
+
+    // Remove todas as quantidades e o desconto da venda atual.
+    function clearCart() {
+      products.forEach(p => { cart[p.id] = 0; });
+      document.getElementById("discountInput").value = "";
+      renderProducts();
+    }
+
+    // Confirma a venda, atualiza estoque, salva historico e dispara webhook.
+    function registerSale() {
+      const isSanitized = document.getElementById("toggleSanitized").checked;
+      const payment = document.getElementById("paymentMethod").value;
+      const discount = Math.max(0, parseFloat(document.getElementById("discountInput").value) || 0);
+      const items = [];
+      let grossTotal = 0;
+
+      products.forEach(p => {
+        const qty = cart[p.id] || 0;
+        if (qty > 0) {
+          const unitPrice = p.price + (isSanitized ? sanitizedFee : 0);
+          const subtotal = qty * unitPrice;
+          grossTotal += subtotal;
+          items.push({ id: p.id, name: p.name, qty, unitPrice, subtotal });
+        }
+      });
+
+      if (!items.length) return;
+      const total = Math.max(0, Number((grossTotal - discount).toFixed(2)));
+
+      const summary = items.map(i => `${i.qty} ${i.name.toLowerCase()}`).join(", ");
+      const sale = {
+        id: Date.now().toString(),
+        timestamp: new Date().toISOString(),
+        sanitized: isSanitized,
+        payment,
+        discount: Number(discount.toFixed(2)),
+        grossTotal: Number(grossTotal.toFixed(2)),
+        items,
+        summary,
+        total
+      };
+
+      sales.unshift(sale);
+      adjustStock(items, -1);
+      saveSales();
+      clearCart();
+      document.getElementById("discountInput").value = "";
+      renderHistory();
+      updateHeaderStats();
+      renderSummary();
+      showToast(`Venda registrada (${formatBRL(sale.total)})`);
+      sendWebhook(sale);
+    }
+
+    // Exclui uma venda selecionada e devolve suas unidades ao estoque.
+    function deleteSale(id) {
+      if (!confirm("Excluir este registro de venda?")) return;
+      const sale = sales.find(s => s.id === id);
+      if (sale) adjustStock(sale.items, 1);
+      sales = sales.filter(s => s.id !== id);
+      saveSales();
+      renderHistory();
+      updateHeaderStats();
+      renderSummary();
+      showToast("Registro excluído");
+    }
+
+    // Remove rapidamente a venda mais recente e devolve os itens ao estoque.
+    function undoLastSale() {
+      if (!sales.length) {
+        showToast("Nenhuma venda para desfazer");
+        return;
+      }
+      if (!confirm("Desfazer a última venda registrada?")) return;
+      const sale = sales.shift();
+      adjustStock(sale.items, 1);
+      saveSales();
+      renderHistory();
+      updateHeaderStats();
+      renderSummary();
+      showToast("Última venda desfeita");
+    }
+
+    // Abate ou devolve unidades no saldo de estoque, conforme a direcao.
+    function adjustStock(items, direction) {
+      items.forEach(item => {
+        stock[item.id] = (Number(stock[item.id]) || 0) + (item.qty * direction);
+        stock[item.id] = Math.max(0, stock[item.id]);
+      });
+      localStorage.setItem(STORAGE_KEYS.STOCK, JSON.stringify(stock));
+    }
+
+    // Envia uma copia JSON da venda para o webhook configurado.
+    function sendWebhook(sale) {
+      if (!webhookUrl) return;
+      fetch(webhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(sale)
+      }).then(response => {
+        if (!response.ok) throw new Error("Webhook returned an error");
+        showToast("Venda enviada ao webhook");
+      }).catch(() => showToast("Venda salva, mas o webhook falhou"));
+    }
+
+    // Atualiza a quantidade de vendas e o total registrado no dia.
+    function updateHeaderStats() {
+      document.getElementById("salesCount").textContent = sales.length;
+      const todayKey = getLocalDateKey();
+      const todayTotal = sales
+        .filter(s => getLocalDateKey(new Date(s.timestamp)) === todayKey)
+        .reduce((acc, s) => acc + s.total, 0);
+      document.getElementById("todayTotalPill").textContent = `Hoje: ${formatBRL(todayTotal)}`;
+    }
+
+    // Desenha somente as vendas que correspondem aos filtros do historico.
+    function renderHistory() {
+      const container = document.getElementById("historyContainer");
+      const filtered = getFilteredSales(
+        document.getElementById("historyPeriod")?.value || "today",
+        document.getElementById("historyStart")?.value,
+        document.getElementById("historyEnd")?.value
+      );
+      if (!filtered.length) {
+        container.innerHTML = `<div class="empty-state">Nenhuma venda registrada ainda.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(s => `
+        <div class="sale-card">
+          <div class="sale-top">
+            <span class="sale-date">${formatDateTime(s.timestamp)}</span>
+            <span class="sale-total">${formatBRL(s.total)}</span>
+          </div>
+          <div class="sale-items">${escapeHtml(s.summary)}</div>
+          <div class="sale-footer">
+            <span class="badge">${s.sanitized ? "Higienizado" : "In natura"} • ${escapeHtml(s.payment || "Pix")}${s.discount ? ` • -${formatBRL(s.discount)}` : ""}</span>
+            <button class="btn-del" onclick="deleteSale('${escapeHtml(s.id)}')">Excluir</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    // Desenha os campos de preco, estoque e URL do webhook.
+    function renderPricesEditor() {
+      document.getElementById("inputSanitizedFee").value = sanitizedFee.toFixed(2);
+      document.getElementById("inputWebhookUrl").value = webhookUrl;
+      const container = document.getElementById("pricesContainer");
+      container.innerHTML = products.map(p => `
+        <div class="price-row">
+          <strong>${escapeHtml(p.name)}</strong>
+          <input type="number" step="0.50" min="0" data-price-id="${escapeHtml(p.id)}" value="${p.price.toFixed(2)}" />
+        </div>
+      `).join("");
+      const stockContainer = document.getElementById("stockContainer");
+      stockContainer.innerHTML = products.map(p => `
+        <div class="stock-row" style="margin-top:8px">
+          <div><strong>${escapeHtml(p.name)}</strong><small>Unidades disponíveis</small></div>
+          <input type="number" step="1" min="0" data-stock-id="${escapeHtml(p.id)}" value="${Number(stock[p.id]) || 0}" />
+        </div>
+      `).join("");
+    }
+
+    // Valida e salva precos, taxa higienizada, estoque e webhook.
+    function savePrices() {
+      const feeVal = parseFloat(document.getElementById("inputSanitizedFee").value);
+      if (Number.isFinite(feeVal) && feeVal >= 0) {
+        sanitizedFee = feeVal;
+        localStorage.setItem(STORAGE_KEYS.SANITIZED_FEE, sanitizedFee.toString());
+      }
+
+      document.querySelectorAll("[data-price-id]").forEach(input => {
+        const id = input.getAttribute("data-price-id");
+        const val = parseFloat(input.value);
+        const prod = products.find(p => p.id === id);
+        if (prod && Number.isFinite(val) && val >= 0) {
+          prod.price = val;
+        }
+      });
+
+      document.querySelectorAll("[data-stock-id]").forEach(input => {
+        const id = input.getAttribute("data-stock-id");
+        const val = parseInt(input.value, 10);
+        stock[id] = Number.isFinite(val) && val >= 0 ? val : 0;
+      });
+
+      webhookUrl = document.getElementById("inputWebhookUrl").value.trim();
+      localStorage.setItem(STORAGE_KEYS.WEBHOOK, webhookUrl);
+      localStorage.setItem(STORAGE_KEYS.STOCK, JSON.stringify(stock));
+
+      localStorage.setItem(STORAGE_KEYS.PRICES, JSON.stringify(products));
+      renderProducts();
+      renderSummary();
+      showToast("Preços atualizados");
+    }
+
+    // Monta e copia o resumo do dia para envio pelo WhatsApp.
+    function copyWhatsAppSummary() {
+      if (!sales.length) {
+        showToast("Nenhuma venda para copiar");
+        return;
+      }
+      const todayKey = getLocalDateKey();
+      const todaySales = sales.filter(s => getLocalDateKey(new Date(s.timestamp)) === todayKey);
+      const list = todaySales.length ? todaySales : sales.slice(0, 10);
+      const total = list.reduce((acc, s) => acc + s.total, 0);
+
+      const lines = [
+        "*Horta do Centro — Resumo de Vendas*",
+        ...list.map(s => `• ${formatDateTime(s.timestamp)} — ${s.summary} (${formatBRL(s.total)})`),
+        `*Total: ${formatBRL(total)}*`
+      ];
+
+      navigator.clipboard.writeText(lines.join("\n"))
+        .then(() => showToast("Resumo copiado para o WhatsApp"))
+        .catch(() => showToast("Não foi possível copiar"));
+    }
+
+    // Gera um arquivo CSV com vendas, pagamentos, descontos e totais.
+    function exportCsv() {
+      if (!sales.length) {
+        showToast("Nenhuma venda para exportar");
+        return;
+      }
+      const header = ["data_hora", "modo", "pagamento", "desconto", "itens", "valor_grosso", "valor_total"];
+      const rows = sales.map(s => [
+        `"${formatDateTime(s.timestamp)}"`,
+        s.sanitized ? "Higienizado" : "In natura",
+        s.payment || "Pix",
+        (s.discount || 0).toFixed(2).replace(".", ","),
+        `"${s.summary}"`,
+        (s.grossTotal || s.total).toFixed(2).replace(".", ","),
+        s.total.toFixed(2).replace(".", ",")
+      ]);
+
+      const csvContent = "\uFEFF" + [header.join(";"), ...rows.map(r => r.join(";"))].join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `vendas_horta_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+    }
+
+    // Gera um backup JSON completo com vendas, estoque, gastos e configuracoes.
+    function exportJson() {
+      const backup = {
+        exportedAt: new Date().toISOString(),
+        sales,
+        products,
+        stock,
+        expenses,
+        sanitizedFee,
+        webhookUrl
+      };
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `horta_backup_${getLocalDateKey()}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+      showToast("Backup JSON exportado");
+    }
+
+    // Le um backup JSON e restaura todos os dados permitidos pelo formato.
+    function importJson(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const backup = JSON.parse(String(reader.result));
+          if (!Array.isArray(backup.sales)) throw new Error("Formato inválido");
+          sales = backup.sales;
+          if (Array.isArray(backup.products) && backup.products.length) products = backup.products;
+          if (backup.stock && typeof backup.stock === "object") stock = backup.stock;
+          if (Array.isArray(backup.expenses)) expenses = backup.expenses;
+          if (Number.isFinite(backup.sanitizedFee) && backup.sanitizedFee >= 0) sanitizedFee = backup.sanitizedFee;
+          if (typeof backup.webhookUrl === "string") webhookUrl = backup.webhookUrl;
+          products.forEach(p => { cart[p.id] = 0; });
+          saveSales();
+          localStorage.setItem(STORAGE_KEYS.PRICES, JSON.stringify(products));
+          localStorage.setItem(STORAGE_KEYS.STOCK, JSON.stringify(stock));
+          localStorage.setItem(STORAGE_KEYS.EXPENSES, JSON.stringify(expenses));
+          localStorage.setItem(STORAGE_KEYS.SANITIZED_FEE, sanitizedFee.toString());
+          localStorage.setItem(STORAGE_KEYS.WEBHOOK, webhookUrl);
+          renderProducts();
+          renderHistory();
+          renderPricesEditor();
+          renderSummary();
+          updateHeaderStats();
+          showToast("Backup restaurado");
+        } catch (_) {
+          showToast("Arquivo JSON inválido");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // Adiciona um gasto manual ao caixa e ao resumo do periodo.
+    function addExpense() {
+      const date = document.getElementById("expenseDate").value || getLocalDateKey();
+      const description = document.getElementById("expenseDescription").value.trim();
+      const amount = parseFloat(document.getElementById("expenseAmount").value);
+      if (!description || !Number.isFinite(amount) || amount <= 0) {
+        showToast("Informe descrição e valor do gasto");
+        return;
+      }
+      expenses.unshift({
+        id: Date.now().toString(),
+        date,
+        description,
+        amount: Number(amount.toFixed(2))
+      });
+      localStorage.setItem(STORAGE_KEYS.EXPENSES, JSON.stringify(expenses));
+      document.getElementById("expenseDescription").value = "";
+      document.getElementById("expenseAmount").value = "";
+      renderSummary();
+      showToast("Gasto registrado");
+    }
+
+    // Remove um gasto manual pelo identificador.
+    function deleteExpense(id) {
+      expenses = expenses.filter(expense => expense.id !== id);
+      localStorage.setItem(STORAGE_KEYS.EXPENSES, JSON.stringify(expenses));
+      renderSummary();
+      showToast("Gasto excluído");
+    }
+
+    // Consolida vendas, pagamentos, gastos, produtos vendidos e estoque restante.
+    function renderSummary() {
+      const period = document.getElementById("summaryPeriod")?.value || "today";
+      const start = document.getElementById("summaryStart")?.value || "";
+      const end = document.getElementById("summaryEnd")?.value || "";
+      const filteredSales = getFilteredSales(period, start, end);
+      const gross = filteredSales.reduce((acc, sale) => acc + (sale.grossTotal || sale.total), 0);
+      const discounts = filteredSales.reduce((acc, sale) => acc + (sale.discount || 0), 0);
+      const salesTotal = filteredSales.reduce((acc, sale) => acc + sale.total, 0);
+
+      const filteredExpenses = expenses.filter(expense => {
+        if (start && expense.date < start) return false;
+        if (end && expense.date > end) return false;
+        if (start || end) return true;
+        const now = getLocalDateKey();
+        if (period === "all") return true;
+        if (period === "today") return expense.date === now;
+        if (period === "month") return expense.date.slice(0, 7) === now.slice(0, 7);
+        if (period === "week") {
+          const nowDate = new Date();
+          const startOfWeek = new Date(nowDate);
+          startOfWeek.setHours(0, 0, 0, 0);
+          startOfWeek.setDate(nowDate.getDate() - ((nowDate.getDay() + 6) % 7));
+          return new Date(`${expense.date}T12:00:00`) >= startOfWeek;
+        }
+        return true;
+      });
+      const expenseTotal = filteredExpenses.reduce((acc, expense) => acc + expense.amount, 0);
+
+      document.getElementById("summaryMetrics").innerHTML = `
+        <div class="metric-card"><small>Vendas brutas</small><strong>${formatBRL(gross)}</strong></div>
+        <div class="metric-card"><small>Descontos</small><strong>${formatBRL(discounts)}</strong></div>
+        <div class="metric-card"><small>Receita líquida</small><strong>${formatBRL(salesTotal)}</strong></div>
+        <div class="metric-card"><small>Gastos</small><strong>${formatBRL(expenseTotal)}</strong></div>
+        <div class="metric-card" style="grid-column:1/-1"><small>Saldo</small><strong>${formatBRL(salesTotal - expenseTotal)}</strong></div>
+      `;
+
+      const productTotals = {};
+      filteredSales.forEach(sale => {
+        (sale.items || []).forEach(item => {
+          productTotals[item.id] = (productTotals[item.id] || 0) + item.qty;
+        });
+      });
+      document.getElementById("productSummary").innerHTML = Object.keys(productTotals).length
+        ? Object.entries(productTotals).map(([id, qty]) => {
+            const product = products.find(p => p.id === id);
+            return `<div><span>${escapeHtml(product?.name || id)}</span><strong>${qty} un.</strong></div>`;
+          }).join("")
+        : `<div><span>Nenhuma venda no período</span></div>`;
+
+      const paymentTotals = { Pix: 0, Dinheiro: 0, "Cartão": 0 };
+      filteredSales.forEach(sale => {
+        const payment = paymentTotals[sale.payment] !== undefined ? sale.payment : "Pix";
+        paymentTotals[payment] += sale.total;
+      });
+      document.getElementById("paymentSummary").innerHTML = Object.entries(paymentTotals).map(([payment, total]) =>
+        `<div><span>${escapeHtml(payment)}</span><strong>${formatBRL(total)}</strong></div>`
+      ).join("");
+
+      document.getElementById("expensesContainer").innerHTML = filteredExpenses.length
+        ? filteredExpenses.map(expense => `
+            <div class="expense-card">
+              <div><strong>${formatBRL(expense.amount)}</strong><br /><small>${escapeHtml(expense.description)} • ${expense.date}</small></div>
+              <button class="btn-del" onclick="deleteExpense('${escapeHtml(expense.id)}')">Excluir</button>
+            </div>
+          `).join("")
+        : `<div class="empty-state" style="padding:16px">Nenhum gasto no período.</div>`;
+
+      document.getElementById("stockRemaining").innerHTML = products.map(p =>
+        `<div><span>${escapeHtml(p.name)}</span><strong>${Number(stock[p.id]) || 0} un.</strong></div>`
+      ).join("");
+    }
+
+    // Alterna as abas e atualiza os dados da tela aberta.
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+        btn.classList.add("active");
+        const tab = btn.getAttribute("data-tab");
+        document.getElementById(`view-${tab}`).classList.add("active");
+        document.getElementById("checkoutBar").style.display = tab === "nova" ? "block" : "none";
+        if (tab === "resumo") renderSummary();
+        if (tab === "historico") renderHistory();
+      });
+    });
+
+    // Liga os controles da tela aos calculos, filtros e acoes correspondentes.
+    document.getElementById("toggleSanitized").addEventListener("change", renderProducts);
+    document.getElementById("discountInput").addEventListener("input", updateCheckout);
+    document.getElementById("btnClear").addEventListener("click", clearCart);
+    document.getElementById("btnRegister").addEventListener("click", registerSale);
+    document.getElementById("btnUndoLast").addEventListener("click", undoLastSale);
+    document.getElementById("btnSavePrices").addEventListener("click", savePrices);
+    document.getElementById("btnCopyWhatsApp").addEventListener("click", copyWhatsAppSummary);
+    document.getElementById("btnExportCsv").addEventListener("click", exportCsv);
+    document.getElementById("btnExportJson").addEventListener("click", exportJson);
+    document.getElementById("btnImportJson").addEventListener("click", () => document.getElementById("importJsonFile").click());
+    document.getElementById("importJsonFile").addEventListener("change", event => importJson(event.target.files[0]));
+    document.getElementById("historyPeriod").addEventListener("change", renderHistory);
+    document.getElementById("historyStart").addEventListener("change", renderHistory);
+    document.getElementById("historyEnd").addEventListener("change", renderHistory);
+    document.getElementById("summaryPeriod").addEventListener("change", renderSummary);
+    document.getElementById("summaryStart").addEventListener("change", renderSummary);
+    document.getElementById("summaryEnd").addEventListener("change", renderSummary);
+    document.getElementById("btnAddExpense").addEventListener("click", addExpense);
+    document.getElementById("expenseDate").value = getLocalDateKey();
+
+    // Inicializa todas as telas e estatisticas ao abrir a pagina.
+    renderProducts();
+    renderHistory();
+    renderPricesEditor();
+    updateHeaderStats();
+    renderSummary();
+  </script>
+</body>
+</html>
