@@ -50,7 +50,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
 
     .brand h1 {
@@ -63,6 +63,23 @@
     .brand span {
       font-size: 0.8rem;
       color: #bbf7d0;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sync-btn {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
     }
 
     .today-pill {
@@ -557,6 +574,24 @@
       margin: 5px 0;
     }
 
+    .closing-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .closing-top input[type="month"] {
+      height: 38px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      background: #ffffff;
+    }
+
     .expense-form {
       display: grid;
       grid-template-columns: 1fr 1fr 96px auto;
@@ -606,14 +641,16 @@
   </style>
 </head>
 <body>
-  <!-- Cabecalho fixo: marca da horta, total vendido hoje e botoes das quatro abas. -->
   <header>
     <div class="header-top">
       <div class="brand">
         <h1>Horta do Centro</h1>
         <span>Dois Córregos • Registro rápido</span>
       </div>
-      <div class="today-pill" id="todayTotalPill">Hoje: R$ 0,00</div>
+      <div class="header-right">
+        <button class="sync-btn" id="btnSyncNow" title="Sincronizar com n8n">↻ Sync</button>
+        <div class="today-pill" id="todayTotalPill">Hoje: R$ 0,00</div>
+      </div>
     </div>
     <nav class="tabs">
       <button class="tab-btn active" data-tab="nova">Nova Venda</button>
@@ -626,7 +663,6 @@
   <div class="toast" id="toast"></div>
 
   <main>
-    <!-- Aba Nova Venda: montagem do carrinho, higienizacao, pagamento e desconto. -->
     <section class="view active" id="view-nova">
       <div class="sale-options">
         <div class="option-card">
@@ -661,7 +697,6 @@
       <div id="productsContainer"></div>
     </section>
 
-    <!-- Aba Historico: filtros, backup, exportacoes e lista das vendas. -->
     <section class="view" id="view-historico">
       <div class="toolbar">
         <button class="btn-secondary" id="btnCopyWhatsApp">Copiar resumo WhatsApp</button>
@@ -672,10 +707,10 @@
       </div>
       <div class="filter-row">
         <select id="historyPeriod">
+          <option value="all" selected>Tudo</option>
           <option value="today">Hoje</option>
           <option value="week">Esta semana</option>
           <option value="month">Este mês</option>
-          <option value="all">Tudo</option>
         </select>
         <input type="date" id="historyStart" title="Data inicial" />
         <input type="date" id="historyEnd" title="Data final" />
@@ -683,7 +718,6 @@
       <div id="historyContainer"></div>
     </section>
 
-    <!-- Aba Precos: alteracao de valores, estoque inicial e integracao por webhook. -->
     <section class="view" id="view-precos">
       <div class="price-row">
         <div>
@@ -695,7 +729,7 @@
       <div class="option-card" style="display:block">
         <label for="inputWebhookUrl">Webhook n8n / planilha</label>
         <input type="url" id="inputWebhookUrl" class="text-input" placeholder="https://..." style="margin-top:8px" />
-        <small style="color:var(--muted)">Ao registrar, envia o JSON da venda automaticamente.</small>
+        <small style="color:var(--muted)">Envia registros, gastos, exclusões e sincroniza o histórico.</small>
       </div>
       <div class="summary-card">
         <strong>Saldo diário de colheita</strong>
@@ -707,14 +741,23 @@
       </button>
     </section>
 
-    <!-- Aba Resumo: filtros financeiros, saida por produto, gastos e saldo em estoque. -->
     <section class="view" id="view-resumo">
+      <div class="summary-card" style="border-color:#86efac">
+        <div class="closing-top">
+          <strong>Fechamento do mês</strong>
+          <input type="month" id="closingMonth" />
+        </div>
+        <div id="monthClosingDetails" style="display:block"></div>
+        <button class="btn-secondary" style="width:100%; margin-top:8px" id="btnCopyMonthClosing">
+          Copiar fechamento mensal (WhatsApp)
+        </button>
+      </div>
       <div class="filter-row">
         <select id="summaryPeriod">
+          <option value="all" selected>Tudo</option>
           <option value="today">Hoje</option>
           <option value="week">Esta semana</option>
           <option value="month">Este mês</option>
-          <option value="all">Tudo</option>
         </select>
         <input type="date" id="summaryStart" title="Data inicial" />
         <input type="date" id="summaryEnd" title="Data final" />
@@ -745,7 +788,6 @@
     </section>
   </main>
 
-  <!-- Barra fixa: mostra o total atual e permite zerar ou registrar a venda. -->
   <div class="checkout-bar" id="checkoutBar">
     <div class="checkout-inner">
       <div class="summary-line" id="summaryText">Nenhum item selecionado</div>
@@ -761,7 +803,6 @@
   </div>
 
   <script>
-    // Chaves usadas no armazenamento local do navegador.
     const STORAGE_KEYS = {
       SALES: "horta_do_centro_vendas_v1",
       PRICES: "horta_do_centro_precos_v1",
@@ -771,7 +812,6 @@
       WEBHOOK: "horta_do_centro_webhook_v1"
     };
 
-    // Produtos exibidos quando nenhum preco personalizado foi salvo.
     const DEFAULT_PRODUCTS = [
       { id: "alface_americana", name: "Alface Americana", price: 6.00 },
       { id: "alface_crespa", name: "Alface Crespa", price: 6.00 },
@@ -782,17 +822,15 @@
       { id: "coentro", name: "Coentro", price: 4.00 }
     ];
 
-    // Estado em memoria: dados persistidos, carrinho atual e integracao externa.
     let products = loadProducts();
     let sanitizedFee = loadSanitizedFee();
     let sales = loadSales();
     let stock = loadStock();
     let expenses = loadExpenses();
-    let webhookUrl = localStorage.getItem(STORAGE_KEYS.WEBHOOK) || "";
+    let webhookUrl = (localStorage.getItem(STORAGE_KEYS.WEBHOOK) || "").trim();
     let cart = {};
     products.forEach(p => { cart[p.id] = 0; });
 
-    // Carrega os precos personalizados ou restaura a lista inicial.
     function loadProducts() {
       try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.PRICES));
@@ -801,13 +839,11 @@
       return DEFAULT_PRODUCTS.map(p => ({ ...p }));
     }
 
-    // Recupera o valor adicional cobrado por unidade higienizada.
     function loadSanitizedFee() {
       const val = parseFloat(localStorage.getItem(STORAGE_KEYS.SANITIZED_FEE));
       return Number.isFinite(val) && val >= 0 ? val : 2.50;
     }
 
-    // Recupera o historico completo de vendas salvo no navegador.
     function loadSales() {
       try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.SALES));
@@ -817,7 +853,6 @@
       }
     }
 
-    // Recupera o saldo disponivel de cada produto.
     function loadStock() {
       try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.STOCK));
@@ -827,7 +862,6 @@
       }
     }
 
-    // Recupera os gastos manualmente registrados.
     function loadExpenses() {
       try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.EXPENSES));
@@ -837,17 +871,18 @@
       }
     }
 
-    // Persiste a lista atual de vendas no armazenamento local.
     function saveSales() {
       localStorage.setItem(STORAGE_KEYS.SALES, JSON.stringify(sales));
     }
 
-    // Formata um numero como moeda brasileira.
+    function saveExpenses() {
+      localStorage.setItem(STORAGE_KEYS.EXPENSES, JSON.stringify(expenses));
+    }
+
     function formatBRL(value) {
       return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     }
 
-    // Formata data e hora no padrao brasileiro.
     function formatDateTime(isoString) {
       const d = new Date(isoString);
       return d.toLocaleString("pt-BR", {
@@ -859,7 +894,6 @@
       });
     }
 
-    // Produz uma chave YYYY-MM-DD usando o dia local, evitando erros de fuso horario.
     function getLocalDateKey(date = new Date()) {
       const year = date.getFullYear();
       const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -867,19 +901,29 @@
       return `${year}-${month}-${day}`;
     }
 
-    // Impede que textos recuperados sejam interpretados como HTML na pagina.
+    function getLocalMonthKey(date = new Date()) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      return `${year}-${month}`;
+    }
+
+    function formatMonthLabel(monthKey) {
+      if (!monthKey || !monthKey.includes("-")) return monthKey;
+      const [y, m] = monthKey.split("-");
+      return `${m}/${y}`;
+    }
+
     function escapeHtml(value) {
       return String(value).replace(/[&<>"']/g, char => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#039;"
+        "&": "&",
+        "<": "<",
+        ">": ">",
+        '"': """,
+        "'": "'"
       }[char]));
     }
 
-    // Filtra vendas por hoje, semana, mes, tudo ou intervalo personalizado.
-    function getFilteredSales(period = "today", start = "", end = "") {
+    function getFilteredSales(period = "all", start = "", end = "") {
       const now = new Date();
       const today = getLocalDateKey(now);
       return sales.filter(sale => {
@@ -901,7 +945,6 @@
       });
     }
 
-    // Exibe uma mensagem curta e temporaria na parte superior.
     function showToast(msg) {
       const toast = document.getElementById("toast");
       toast.textContent = msg;
@@ -909,7 +952,86 @@
       setTimeout(() => toast.classList.remove("show"), 2200);
     }
 
-    // Desenha os produtos e atualiza os precos conforme higienizacao.
+    function postToWebhook(payload) {
+      if (!webhookUrl) return Promise.resolve(null);
+      return fetch(webhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      })
+        .then(res => (res.ok ? res.json().catch(() => null) : null))
+        .catch(() => null);
+    }
+
+    async function syncFromN8n(silent = false) {
+      if (!webhookUrl) {
+        if (!silent) showToast("Configure o Webhook na aba Preços");
+        return;
+      }
+      if (!silent) showToast("Sincronizando...");
+
+      const data = await postToWebhook({ acao: "listar" });
+      const rows = Array.isArray(data)
+        ? data
+        : (data && Array.isArray(data.data) ? data.data : null);
+
+      if (!rows) {
+        if (!silent) showToast("Sem resposta do n8n; dados locais mantidos");
+        return;
+      }
+
+      const remoteSales = [];
+      const remoteExpenses = [];
+
+      rows.forEach(item => {
+        const row = item && item.json ? item.json : item;
+        if (!row || !row.registro_id) return;
+
+        const id = String(row.registro_id);
+        const tipo = String(row.tipo || "venda").toLowerCase();
+        const timestamp = row.data_hora || new Date().toISOString();
+        const descricao = String(row.descricao || "");
+        const valor = Number(row.valor) || 0;
+
+        if (tipo === "gasto") {
+          remoteExpenses.push({
+            id,
+            date: getLocalDateKey(new Date(timestamp)),
+            timestamp,
+            description: descricao,
+            amount: Number(valor.toFixed(2))
+          });
+        } else {
+          const modo = String(row.modo || "");
+          remoteSales.push({
+            id,
+            timestamp,
+            sanitized: modo.toLowerCase().includes("higienizado"),
+            payment: "Pix",
+            discount: 0,
+            grossTotal: Number(valor.toFixed(2)),
+            items: [],
+            summary: descricao,
+            total: Number(valor.toFixed(2))
+          });
+        }
+      });
+
+      remoteSales.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+      remoteExpenses.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+      sales = remoteSales;
+      expenses = remoteExpenses;
+      saveSales();
+      saveExpenses();
+
+      renderHistory();
+      updateHeaderStats();
+      renderSummary();
+
+      if (!silent) showToast(`Sincronizado (${sales.length} vendas, ${expenses.length} gastos)`);
+    }
+
     function renderProducts() {
       const container = document.getElementById("productsContainer");
       const isSanitized = document.getElementById("toggleSanitized").checked;
@@ -939,13 +1061,11 @@
       updateCheckout();
     }
 
-    // Soma ou reduz a quantidade de um produto no carrinho.
     function changeQty(id, delta) {
       cart[id] = Math.max(0, (cart[id] || 0) + delta);
       renderProducts();
     }
 
-    // Recalcula o total, resumo e estado do botao de registro.
     function updateCheckout() {
       const isSanitized = document.getElementById("toggleSanitized").checked;
       let total = 0;
@@ -979,14 +1099,12 @@
       }
     }
 
-    // Remove todas as quantidades e o desconto da venda atual.
     function clearCart() {
       products.forEach(p => { cart[p.id] = 0; });
       document.getElementById("discountInput").value = "";
       renderProducts();
     }
 
-    // Confirma a venda, atualiza estoque, salva historico e dispara webhook.
     function registerSale() {
       const isSanitized = document.getElementById("toggleSanitized").checked;
       const payment = document.getElementById("paymentMethod").value;
@@ -1024,7 +1142,6 @@
       adjustStock(items, -1);
       saveSales();
       clearCart();
-      document.getElementById("discountInput").value = "";
       renderHistory();
       updateHeaderStats();
       renderSummary();
@@ -1032,20 +1149,19 @@
       sendWebhook(sale);
     }
 
-    // Exclui uma venda selecionada e devolve suas unidades ao estoque.
     function deleteSale(id) {
       if (!confirm("Excluir este registro de venda?")) return;
-      const sale = sales.find(s => s.id === id);
-      if (sale) adjustStock(sale.items, 1);
-      sales = sales.filter(s => s.id !== id);
+      const sale = sales.find(s => String(s.id) === String(id));
+      if (sale && Array.isArray(sale.items) && sale.items.length) adjustStock(sale.items, 1);
+      sales = sales.filter(s => String(s.id) !== String(id));
       saveSales();
+      postToWebhook({ acao: "excluir", id: String(id), tipo: "venda" });
       renderHistory();
       updateHeaderStats();
       renderSummary();
       showToast("Registro excluído");
     }
 
-    // Remove rapidamente a venda mais recente e devolve os itens ao estoque.
     function undoLastSale() {
       if (!sales.length) {
         showToast("Nenhuma venda para desfazer");
@@ -1053,15 +1169,17 @@
       }
       if (!confirm("Desfazer a última venda registrada?")) return;
       const sale = sales.shift();
-      adjustStock(sale.items, 1);
+      if (sale && Array.isArray(sale.items) && sale.items.length) adjustStock(sale.items, 1);
       saveSales();
+      if (sale && sale.id) {
+        postToWebhook({ acao: "excluir", id: String(sale.id), tipo: "venda" });
+      }
       renderHistory();
       updateHeaderStats();
       renderSummary();
       showToast("Última venda desfeita");
     }
 
-    // Abate ou devolve unidades no saldo de estoque, conforme a direcao.
     function adjustStock(items, direction) {
       items.forEach(item => {
         stock[item.id] = (Number(stock[item.id]) || 0) + (item.qty * direction);
@@ -1070,20 +1188,23 @@
       localStorage.setItem(STORAGE_KEYS.STOCK, JSON.stringify(stock));
     }
 
-    // Envia uma copia JSON da venda para o webhook configurado.
     function sendWebhook(sale) {
       if (!webhookUrl) return;
-      fetch(webhookUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(sale)
-      }).then(response => {
-        if (!response.ok) throw new Error("Webhook returned an error");
-        showToast("Venda enviada ao webhook");
-      }).catch(() => showToast("Venda salva, mas o webhook falhou"));
+      postToWebhook({
+        acao: "criar",
+        id: String(sale.id),
+        tipo: "venda",
+        timestamp: sale.timestamp,
+        descricao: sale.summary,
+        modo: sale.sanitized ? "Higienizado" : "In natura",
+        valor: sale.total,
+        payment: sale.payment,
+        discount: sale.discount
+      }).then(res => {
+        if (res !== null) showToast("Venda enviada ao n8n");
+      });
     }
 
-    // Atualiza a quantidade de vendas e o total registrado no dia.
     function updateHeaderStats() {
       document.getElementById("salesCount").textContent = sales.length;
       const todayKey = getLocalDateKey();
@@ -1093,16 +1214,15 @@
       document.getElementById("todayTotalPill").textContent = `Hoje: ${formatBRL(todayTotal)}`;
     }
 
-    // Desenha somente as vendas que correspondem aos filtros do historico.
     function renderHistory() {
       const container = document.getElementById("historyContainer");
       const filtered = getFilteredSales(
-        document.getElementById("historyPeriod")?.value || "today",
+        document.getElementById("historyPeriod")?.value || "all",
         document.getElementById("historyStart")?.value,
         document.getElementById("historyEnd")?.value
       );
       if (!filtered.length) {
-        container.innerHTML = `<div class="empty-state">Nenhuma venda registrada ainda.</div>`;
+        container.innerHTML = `<div class="empty-state">Nenhuma venda registrada no período.</div>`;
         return;
       }
 
@@ -1121,7 +1241,6 @@
       `).join("");
     }
 
-    // Desenha os campos de preco, estoque e URL do webhook.
     function renderPricesEditor() {
       document.getElementById("inputSanitizedFee").value = sanitizedFee.toFixed(2);
       document.getElementById("inputWebhookUrl").value = webhookUrl;
@@ -1141,7 +1260,6 @@
       `).join("");
     }
 
-    // Valida e salva precos, taxa higienizada, estoque e webhook.
     function savePrices() {
       const feeVal = parseFloat(document.getElementById("inputSanitizedFee").value);
       if (Number.isFinite(feeVal) && feeVal >= 0) {
@@ -1171,24 +1289,26 @@
       localStorage.setItem(STORAGE_KEYS.PRICES, JSON.stringify(products));
       renderProducts();
       renderSummary();
-      showToast("Preços atualizados");
+      showToast("Preços e webhook salvos");
+      if (webhookUrl) syncFromN8n(true);
     }
 
-    // Monta e copia o resumo do dia para envio pelo WhatsApp.
     function copyWhatsAppSummary() {
-      if (!sales.length) {
+      const filtered = getFilteredSales(
+        document.getElementById("historyPeriod")?.value || "all",
+        document.getElementById("historyStart")?.value,
+        document.getElementById("historyEnd")?.value
+      );
+      if (!filtered.length) {
         showToast("Nenhuma venda para copiar");
         return;
       }
-      const todayKey = getLocalDateKey();
-      const todaySales = sales.filter(s => getLocalDateKey(new Date(s.timestamp)) === todayKey);
-      const list = todaySales.length ? todaySales : sales.slice(0, 10);
-      const total = list.reduce((acc, s) => acc + s.total, 0);
+      const total = filtered.reduce((acc, s) => acc + s.total, 0);
 
       const lines = [
         "*Horta do Centro — Resumo de Vendas*",
-        ...list.map(s => `• ${formatDateTime(s.timestamp)} — ${s.summary} (${formatBRL(s.total)})`),
-        `*Total: ${formatBRL(total)}*`
+        ...filtered.map(s => `• ${formatDateTime(s.timestamp)} — ${s.summary} (${formatBRL(s.total)})`),
+        `*Total (${filtered.length} vendas): ${formatBRL(total)}*`
       ];
 
       navigator.clipboard.writeText(lines.join("\n"))
@@ -1196,7 +1316,36 @@
         .catch(() => showToast("Não foi possível copiar"));
     }
 
-    // Gera um arquivo CSV com vendas, pagamentos, descontos e totais.
+    function getMonthClosingData(monthKey) {
+      const targetMonth = monthKey || getLocalMonthKey();
+      const monthSales = sales.filter(s => getLocalDateKey(new Date(s.timestamp)).slice(0, 7) === targetMonth);
+      const monthExpenses = expenses.filter(e => {
+        const key = e.date || getLocalDateKey(new Date(e.timestamp || Date.now()));
+        return key.slice(0, 7) === targetMonth;
+      });
+
+      const gross = monthSales.reduce((acc, s) => acc + (s.grossTotal ?? s.total), 0);
+      const discounts = monthSales.reduce((acc, s) => acc + (s.discount || 0), 0);
+      const netSales = monthSales.reduce((acc, s) => acc + s.total, 0);
+      const totalExpenses = monthExpenses.reduce((acc, e) => acc + e.amount, 0);
+      const balance = netSales - totalExpenses;
+
+      return { targetMonth, monthSales, monthExpenses, gross, discounts, netSales, totalExpenses, balance };
+    }
+
+    function copyMonthClosing() {
+      const m = getMonthClosingData(document.getElementById("closingMonth")?.value);
+      const lines = [
+        `*Horta do Centro — Fechamento ${formatMonthLabel(m.targetMonth)}*`,
+        `• Vendas (${m.monthSales.length}): ${formatBRL(m.netSales)}`,
+        `• Gastos (${m.monthExpenses.length}): ${formatBRL(m.totalExpenses)}`,
+        `*Saldo Líquido: ${formatBRL(m.balance)}*`
+      ];
+      navigator.clipboard.writeText(lines.join("\n"))
+        .then(() => showToast("Fechamento mensal copiado"))
+        .catch(() => showToast("Não foi possível copiar"));
+    }
+
     function exportCsv() {
       if (!sales.length) {
         showToast("Nenhuma venda para exportar");
@@ -1218,12 +1367,11 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `vendas_horta_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `vendas_horta_${getLocalDateKey()}.csv`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 0);
     }
 
-    // Gera um backup JSON completo com vendas, estoque, gastos e configuracoes.
     function exportJson() {
       const backup = {
         exportedAt: new Date().toISOString(),
@@ -1244,7 +1392,6 @@
       showToast("Backup JSON exportado");
     }
 
-    // Le um backup JSON e restaura todos os dados permitidos pelo formato.
     function importJson(file) {
       if (!file) return;
       const reader = new FileReader();
@@ -1257,12 +1404,12 @@
           if (backup.stock && typeof backup.stock === "object") stock = backup.stock;
           if (Array.isArray(backup.expenses)) expenses = backup.expenses;
           if (Number.isFinite(backup.sanitizedFee) && backup.sanitizedFee >= 0) sanitizedFee = backup.sanitizedFee;
-          if (typeof backup.webhookUrl === "string") webhookUrl = backup.webhookUrl;
+          if (typeof backup.webhookUrl === "string") webhookUrl = backup.webhookUrl.trim();
           products.forEach(p => { cart[p.id] = 0; });
           saveSales();
+          saveExpenses();
           localStorage.setItem(STORAGE_KEYS.PRICES, JSON.stringify(products));
           localStorage.setItem(STORAGE_KEYS.STOCK, JSON.stringify(stock));
-          localStorage.setItem(STORAGE_KEYS.EXPENSES, JSON.stringify(expenses));
           localStorage.setItem(STORAGE_KEYS.SANITIZED_FEE, sanitizedFee.toString());
           localStorage.setItem(STORAGE_KEYS.WEBHOOK, webhookUrl);
           renderProducts();
@@ -1278,7 +1425,6 @@
       reader.readAsText(file);
     }
 
-    // Adiciona um gasto manual ao caixa e ao resumo do periodo.
     function addExpense() {
       const date = document.getElementById("expenseDate").value || getLocalDateKey();
       const description = document.getElementById("expenseDescription").value.trim();
@@ -1287,30 +1433,47 @@
         showToast("Informe descrição e valor do gasto");
         return;
       }
-      expenses.unshift({
+      const expense = {
         id: Date.now().toString(),
         date,
+        timestamp: new Date(`${date}T12:00:00`).toISOString(),
         description,
         amount: Number(amount.toFixed(2))
+      };
+      expenses.unshift(expense);
+      saveExpenses();
+      postToWebhook({
+        acao: "criar",
+        id: expense.id,
+        tipo: "gasto",
+        timestamp: expense.timestamp,
+        descricao: expense.description,
+        modo: "Gasto",
+        valor: expense.amount
       });
-      localStorage.setItem(STORAGE_KEYS.EXPENSES, JSON.stringify(expenses));
       document.getElementById("expenseDescription").value = "";
       document.getElementById("expenseAmount").value = "";
       renderSummary();
       showToast("Gasto registrado");
     }
 
-    // Remove um gasto manual pelo identificador.
     function deleteExpense(id) {
-      expenses = expenses.filter(expense => expense.id !== id);
-      localStorage.setItem(STORAGE_KEYS.EXPENSES, JSON.stringify(expenses));
+      expenses = expenses.filter(expense => String(expense.id) !== String(id));
+      saveExpenses();
+      postToWebhook({ acao: "excluir", id: String(id), tipo: "gasto" });
       renderSummary();
       showToast("Gasto excluído");
     }
 
-    // Consolida vendas, pagamentos, gastos, produtos vendidos e estoque restante.
     function renderSummary() {
-      const period = document.getElementById("summaryPeriod")?.value || "today";
+      const closing = getMonthClosingData(document.getElementById("closingMonth")?.value);
+      document.getElementById("monthClosingDetails").innerHTML = `
+        <div><span>Vendas (${closing.monthSales.length})</span><strong>${formatBRL(closing.netSales)}</strong></div>
+        <div><span>Gastos (${closing.monthExpenses.length})</span><strong>${formatBRL(closing.totalExpenses)}</strong></div>
+        <div><span>Saldo do mês (${escapeHtml(formatMonthLabel(closing.targetMonth))})</span><strong>${formatBRL(closing.balance)}</strong></div>
+      `;
+
+      const period = document.getElementById("summaryPeriod")?.value || "all";
       const start = document.getElementById("summaryStart")?.value || "";
       const end = document.getElementById("summaryEnd")?.value || "";
       const filteredSales = getFilteredSales(period, start, end);
@@ -1319,19 +1482,20 @@
       const salesTotal = filteredSales.reduce((acc, sale) => acc + sale.total, 0);
 
       const filteredExpenses = expenses.filter(expense => {
-        if (start && expense.date < start) return false;
-        if (end && expense.date > end) return false;
+        const expDate = expense.date || getLocalDateKey(new Date(expense.timestamp || Date.now()));
+        if (start && expDate < start) return false;
+        if (end && expDate > end) return false;
         if (start || end) return true;
         const now = getLocalDateKey();
         if (period === "all") return true;
-        if (period === "today") return expense.date === now;
-        if (period === "month") return expense.date.slice(0, 7) === now.slice(0, 7);
+        if (period === "today") return expDate === now;
+        if (period === "month") return expDate.slice(0, 7) === now.slice(0, 7);
         if (period === "week") {
           const nowDate = new Date();
           const startOfWeek = new Date(nowDate);
           startOfWeek.setHours(0, 0, 0, 0);
           startOfWeek.setDate(nowDate.getDate() - ((nowDate.getDay() + 6) % 7));
-          return new Date(`${expense.date}T12:00:00`) >= startOfWeek;
+          return new Date(`${expDate}T12:00:00`) >= startOfWeek;
         }
         return true;
       });
@@ -1368,12 +1532,15 @@
       ).join("");
 
       document.getElementById("expensesContainer").innerHTML = filteredExpenses.length
-        ? filteredExpenses.map(expense => `
-            <div class="expense-card">
-              <div><strong>${formatBRL(expense.amount)}</strong><br /><small>${escapeHtml(expense.description)} • ${expense.date}</small></div>
-              <button class="btn-del" onclick="deleteExpense('${escapeHtml(expense.id)}')">Excluir</button>
-            </div>
-          `).join("")
+        ? filteredExpenses.map(expense => {
+            const expDate = expense.date || getLocalDateKey(new Date(expense.timestamp || Date.now()));
+            return `
+              <div class="expense-card">
+                <div><strong>${formatBRL(expense.amount)}</strong><br /><small>${escapeHtml(expense.description)} • ${escapeHtml(expDate)}</small></div>
+                <button class="btn-del" onclick="deleteExpense('${escapeHtml(expense.id)}')">Excluir</button>
+              </div>
+            `;
+          }).join("")
         : `<div class="empty-state" style="padding:16px">Nenhum gasto no período.</div>`;
 
       document.getElementById("stockRemaining").innerHTML = products.map(p =>
@@ -1381,7 +1548,6 @@
       ).join("");
     }
 
-    // Alterna as abas e atualiza os dados da tela aberta.
     document.querySelectorAll(".tab-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
@@ -1395,7 +1561,10 @@
       });
     });
 
-    // Liga os controles da tela aos calculos, filtros e acoes correspondentes.
+    document.getElementById("closingMonth").value = getLocalMonthKey();
+    document.getElementById("closingMonth").addEventListener("change", renderSummary);
+    document.getElementById("btnCopyMonthClosing").addEventListener("click", copyMonthClosing);
+    document.getElementById("btnSyncNow").addEventListener("click", () => syncFromN8n(false));
     document.getElementById("toggleSanitized").addEventListener("change", renderProducts);
     document.getElementById("discountInput").addEventListener("input", updateCheckout);
     document.getElementById("btnClear").addEventListener("click", clearCart);
@@ -1416,12 +1585,15 @@
     document.getElementById("btnAddExpense").addEventListener("click", addExpense);
     document.getElementById("expenseDate").value = getLocalDateKey();
 
-    // Inicializa todas as telas e estatisticas ao abrir a pagina.
     renderProducts();
     renderHistory();
     renderPricesEditor();
     updateHeaderStats();
     renderSummary();
+
+    if (webhookUrl) {
+      syncFromN8n(true);
+    }
   </script>
 </body>
 </html>
