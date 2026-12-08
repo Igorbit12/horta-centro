@@ -1107,12 +1107,23 @@
 
       rows.forEach(item => {
         const row = item && item.json ? item.json : item;
-        if (!row || !row.registro_id) return;
+        if (!row) return;
 
-        const id = String(row.registro_id);
-        const tipo = String(row.tipo || "venda").toLowerCase();
-        const timestamp = row.data_hora || new Date().toISOString();
-        const descricao = String(row.descricao || "");
+        const cleanRemoteString = value => {
+          const text = String(value ?? "").trim();
+          return text.startsWith("=") ? text.slice(1).trim() : text;
+        };
+
+        const id = cleanRemoteString(row.registro_id);
+        if (!id) return;
+
+        const tipo = cleanRemoteString(row.tipo || "venda").toLowerCase();
+        const timestampText = cleanRemoteString(row.data_hora || row.timestamp || row.createdAt);
+        const parsedTimestamp = new Date(timestampText);
+        const timestamp = Number.isNaN(parsedTimestamp.getTime())
+          ? new Date().toISOString()
+          : parsedTimestamp.toISOString();
+        const descricao = cleanRemoteString(row.descricao);
         const valor = Number(row.valor) || 0;
 
         if (tipo === "gasto") {
@@ -1124,7 +1135,7 @@
             amount: Number(valor.toFixed(2))
           });
         } else {
-          const modo = String(row.modo || "");
+          const modo = cleanRemoteString(row.modo);
           remoteSales.push({
             id,
             timestamp,
