@@ -19,6 +19,8 @@
       --border: #e5e7eb;
       --danger: #dc2626;
       --danger-soft: #fee2e2;
+      --warn: #d97706;
+      --warn-soft: #fef3c7;
       --radius: 14px;
     }
 
@@ -69,6 +71,8 @@
       display: flex;
       align-items: center;
       gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
     }
 
     .sync-btn {
@@ -80,6 +84,52 @@
       font-size: 0.78rem;
       font-weight: 700;
       cursor: pointer;
+    }
+
+    .sync-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.14);
+      color: #e5e7eb;
+    }
+
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #9ca3af;
+    }
+
+    .sync-status.ok {
+      background: #166534;
+      color: #dcfce7;
+    }
+
+    .sync-status.ok .sync-dot {
+      background: #4ade80;
+    }
+
+    .sync-status.syncing {
+      background: #1e3a8a;
+      color: #dbeafe;
+    }
+
+    .sync-status.syncing .sync-dot {
+      background: #60a5fa;
+    }
+
+    .sync-status.warn {
+      background: #92400e;
+      color: #fef3c7;
+    }
+
+    .sync-status.warn .sync-dot {
+      background: #fbbf24;
     }
 
     .today-pill {
@@ -592,6 +642,18 @@
       background: #ffffff;
     }
 
+    .report-box {
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 0.8rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      color: var(--text);
+      margin-top: 8px;
+    }
+
     .expense-form {
       display: grid;
       grid-template-columns: 1fr 1fr 96px auto;
@@ -648,6 +710,10 @@
         <span>Dois Córregos • Registro rápido</span>
       </div>
       <div class="header-right">
+        <div class="sync-status" id="syncStatusBadge" title="Estado da sincronização">
+          <span class="sync-dot"></span>
+          <span id="syncStatusText">Sem webhook</span>
+        </div>
         <button class="sync-btn" id="btnSyncNow" title="Sincronizar com n8n">↻ Sync</button>
         <div class="today-pill" id="todayTotalPill">Hoje: R$ 0,00</div>
       </div>
@@ -785,6 +851,14 @@
         <strong>Estoque restante</strong>
         <div id="stockRemaining" style="display:block"></div>
       </div>
+      <div class="summary-card">
+        <strong>Relatório do período</strong>
+        <div class="report-box" id="periodReportBox"></div>
+        <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
+          <button class="btn-secondary" id="btnCopyPeriodReport">Copiar relatório (WhatsApp)</button>
+          <button class="btn-secondary" id="btnDownloadReportTxt">Baixar relatório (.txt)</button>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -828,8 +902,34 @@
     let stock = loadStock();
     let expenses = loadExpenses();
     let webhookUrl = (localStorage.getItem(STORAGE_KEYS.WEBHOOK) || "").trim();
+    let lastSyncTime = "";
+    let pendingSyncCount = 0;
     let cart = {};
     products.forEach(p => { cart[p.id] = 0; });
+
+    function setSyncVisual(state, label) {
+      const badge = document.getElementById("syncStatusBadge");
+      const textEl = document.getElementById("syncStatusText");
+      badge.className = "sync-status";
+      if (state) badge.classList.add(state);
+      textEl.textContent = label;
+    }
+
+    function refreshSyncBadge() {
+      if (!webhookUrl) {
+        setSyncVisual("", "Sem webhook");
+        return;
+      }
+      if (pendingSyncCount > 0) {
+        setSyncVisual("warn", `Pendente (${pendingSyncCount})`);
+        return;
+      }
+      if (lastSyncTime) {
+        setSyncVisual("ok", `Sync ${lastSyncTime}`);
+        return;
+      }
+      setSyncVisual("", "Webhook ativo");
+    }
 
     function loadProducts() {
       try {
@@ -915,11 +1015,11 @@
 
     function escapeHtml(value) {
       return String(value).replace(/[&<>"']/g, char => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
+        "&": "&",
+        "<": "<",
+        ">": ">",
+        '"': """,
+        "'": "'"
       }[char]));
     }
 
@@ -952,30 +1052,52 @@
       setTimeout(() => toast.classList.remove("show"), 2200);
     }
 
-    function postToWebhook(payload) {
+    function postToWebhook(payload, trackPending = false) {
       if (!webhookUrl) return Promise.resolve(null);
+      if (trackPending) {
+        pendingSyncCount += 1;
+        refreshSyncBadge();
+      }
       return fetch(webhookUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       })
-        .then(res => (res.ok ? res.json().catch(() => null) : null))
-        .catch(() => null);
+        .then(res => {
+          if (!res.ok) throw new Error("Webhook error");
+          if (trackPending) {
+            pendingSyncCount = Math.max(0, pendingSyncCount - 1);
+            lastSyncTime = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+            refreshSyncBadge();
+          }
+          return res.json().catch(() => ({}));
+        })
+        .catch(() => {
+          if (trackPending) {
+            refreshSyncBadge();
+          } else if (webhookUrl) {
+            setSyncVisual("warn", "Falha ao conectar");
+          }
+          return null;
+        });
     }
 
     async function syncFromN8n(silent = false) {
       if (!webhookUrl) {
+        refreshSyncBadge();
         if (!silent) showToast("Configure o Webhook na aba Preços");
         return;
       }
       if (!silent) showToast("Sincronizando...");
+      setSyncVisual("syncing", "Sincronizando...");
 
-      const data = await postToWebhook({ acao: "listar" });
+      const data = await postToWebhook({ acao: "listar" }, false);
       const rows = Array.isArray(data)
         ? data
         : (data && Array.isArray(data.data) ? data.data : null);
 
       if (!rows) {
+        setSyncVisual("warn", "Sem resposta n8n");
         if (!silent) showToast("Sem resposta do n8n; dados locais mantidos");
         return;
       }
@@ -1024,6 +1146,10 @@
       expenses = remoteExpenses;
       saveSales();
       saveExpenses();
+
+      pendingSyncCount = 0;
+      lastSyncTime = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      refreshSyncBadge();
 
       renderHistory();
       updateHeaderStats();
@@ -1155,7 +1281,7 @@
       if (sale && Array.isArray(sale.items) && sale.items.length) adjustStock(sale.items, 1);
       sales = sales.filter(s => String(s.id) !== String(id));
       saveSales();
-      postToWebhook({ acao: "excluir", id: String(id), tipo: "venda" });
+      postToWebhook({ acao: "excluir", id: String(id), tipo: "venda" }, true);
       renderHistory();
       updateHeaderStats();
       renderSummary();
@@ -1172,7 +1298,7 @@
       if (sale && Array.isArray(sale.items) && sale.items.length) adjustStock(sale.items, 1);
       saveSales();
       if (sale && sale.id) {
-        postToWebhook({ acao: "excluir", id: String(sale.id), tipo: "venda" });
+        postToWebhook({ acao: "excluir", id: String(sale.id), tipo: "venda" }, true);
       }
       renderHistory();
       updateHeaderStats();
@@ -1200,7 +1326,7 @@
         valor: sale.total,
         payment: sale.payment,
         discount: sale.discount
-      }).then(res => {
+      }, true).then(res => {
         if (res !== null) showToast("Venda enviada ao n8n");
       });
     }
@@ -1287,6 +1413,7 @@
       localStorage.setItem(STORAGE_KEYS.STOCK, JSON.stringify(stock));
 
       localStorage.setItem(STORAGE_KEYS.PRICES, JSON.stringify(products));
+      refreshSyncBadge();
       renderProducts();
       renderSummary();
       showToast("Preços e webhook salvos");
@@ -1344,6 +1471,76 @@
       navigator.clipboard.writeText(lines.join("\n"))
         .then(() => showToast("Fechamento mensal copiado"))
         .catch(() => showToast("Não foi possível copiar"));
+    }
+
+    function buildPeriodReportText() {
+      const period = document.getElementById("summaryPeriod")?.value || "all";
+      const start = document.getElementById("summaryStart")?.value || "";
+      const end = document.getElementById("summaryEnd")?.value || "";
+      const filteredSales = getFilteredSales(period, start, end);
+      const filteredExpenses = expenses.filter(expense => {
+        const expDate = expense.date || getLocalDateKey(new Date(expense.timestamp || Date.now()));
+        if (start && expDate < start) return false;
+        if (end && expDate > end) return false;
+        if (start || end) return true;
+        const now = getLocalDateKey();
+        if (period === "all") return true;
+        if (period === "today") return expDate === now;
+        if (period === "month") return expDate.slice(0, 7) === now.slice(0, 7);
+        if (period === "week") {
+          const nowDate = new Date();
+          const startOfWeek = new Date(nowDate);
+          startOfWeek.setHours(0, 0, 0, 0);
+          startOfWeek.setDate(nowDate.getDate() - ((nowDate.getDay() + 6) % 7));
+          return new Date(`${expDate}T12:00:00`) >= startOfWeek;
+        }
+        return true;
+      });
+
+      const gross = filteredSales.reduce((acc, s) => acc + (s.grossTotal ?? s.total), 0);
+      const discounts = filteredSales.reduce((acc, s) => acc + (s.discount || 0), 0);
+      const netSales = filteredSales.reduce((acc, s) => acc + s.total, 0);
+      const totalExpenses = filteredExpenses.reduce((acc, e) => acc + e.amount, 0);
+      const balance = netSales - totalExpenses;
+
+      const periodLabel = start || end
+        ? `${start || "início"} até ${end || "hoje"}`
+        : ({ all: "Tudo", today: "Hoje", week: "Esta semana", month: "Este mês" }[period] || period);
+
+      const stockLines = products.map(p => `  - ${p.name}: ${Number(stock[p.id]) || 0} un.`);
+
+      return [
+        `HORTA DO CENTRO — RELATÓRIO (${periodLabel})`,
+        `Gerado em: ${formatDateTime(new Date().toISOString())}`,
+        `----------------------------------------`,
+        `Vendas brutas: ${formatBRL(gross)} (${filteredSales.length} reg.)`,
+        `Descontos: ${formatBRL(discounts)}`,
+        `Receita líquida: ${formatBRL(netSales)}`,
+        `Gastos: ${formatBRL(totalExpenses)} (${filteredExpenses.length} reg.)`,
+        `Saldo: ${formatBRL(balance)}`,
+        `----------------------------------------`,
+        `Estoque restante:`,
+        ...stockLines
+      ].join("\n");
+    }
+
+    function copyPeriodReport() {
+      const text = buildPeriodReportText();
+      navigator.clipboard.writeText(text)
+        .then(() => showToast("Relatório copiado"))
+        .catch(() => showToast("Não foi possível copiar"));
+    }
+
+    function downloadReportTxt() {
+      const text = buildPeriodReportText();
+      const blob = new Blob([text], { type: "text/plain;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `relatorio_horta_${getLocalDateKey()}.txt`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+      showToast("Relatório .txt baixado");
     }
 
     function exportCsv() {
@@ -1412,6 +1609,7 @@
           localStorage.setItem(STORAGE_KEYS.STOCK, JSON.stringify(stock));
           localStorage.setItem(STORAGE_KEYS.SANITIZED_FEE, sanitizedFee.toString());
           localStorage.setItem(STORAGE_KEYS.WEBHOOK, webhookUrl);
+          refreshSyncBadge();
           renderProducts();
           renderHistory();
           renderPricesEditor();
@@ -1450,7 +1648,7 @@
         descricao: expense.description,
         modo: "Gasto",
         valor: expense.amount
-      });
+      }, true);
       document.getElementById("expenseDescription").value = "";
       document.getElementById("expenseAmount").value = "";
       renderSummary();
@@ -1460,7 +1658,7 @@
     function deleteExpense(id) {
       expenses = expenses.filter(expense => String(expense.id) !== String(id));
       saveExpenses();
-      postToWebhook({ acao: "excluir", id: String(id), tipo: "gasto" });
+      postToWebhook({ acao: "excluir", id: String(id), tipo: "gasto" }, true);
       renderSummary();
       showToast("Gasto excluído");
     }
@@ -1546,6 +1744,11 @@
       document.getElementById("stockRemaining").innerHTML = products.map(p =>
         `<div><span>${escapeHtml(p.name)}</span><strong>${Number(stock[p.id]) || 0} un.</strong></div>`
       ).join("");
+
+      const reportBox = document.getElementById("periodReportBox");
+      if (reportBox) {
+        reportBox.textContent = buildPeriodReportText();
+      }
     }
 
     document.querySelectorAll(".tab-btn").forEach(btn => {
@@ -1564,6 +1767,8 @@
     document.getElementById("closingMonth").value = getLocalMonthKey();
     document.getElementById("closingMonth").addEventListener("change", renderSummary);
     document.getElementById("btnCopyMonthClosing").addEventListener("click", copyMonthClosing);
+    document.getElementById("btnCopyPeriodReport").addEventListener("click", copyPeriodReport);
+    document.getElementById("btnDownloadReportTxt").addEventListener("click", downloadReportTxt);
     document.getElementById("btnSyncNow").addEventListener("click", () => syncFromN8n(false));
     document.getElementById("toggleSanitized").addEventListener("change", renderProducts);
     document.getElementById("discountInput").addEventListener("input", updateCheckout);
@@ -1585,6 +1790,7 @@
     document.getElementById("btnAddExpense").addEventListener("click", addExpense);
     document.getElementById("expenseDate").value = getLocalDateKey();
 
+    refreshSyncBadge();
     renderProducts();
     renderHistory();
     renderPricesEditor();
